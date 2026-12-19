@@ -30,7 +30,7 @@ WORKDIR /rails
 # Install base packages, plus Chromium and fonts for PDF rendering
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client \
-      chromium fonts-dejavu-core fonts-liberation fonts-noto-color-emoji && \
+      chromium fonts-dejavu-core fonts-liberation fonts-liberation2 fonts-noto-color-emoji && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 

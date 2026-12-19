@@ -1,13 +1,13 @@
 <% languages = items.select { |item| item["language"].present? } %>
-<div class="section section-gap-1">
+<section class="section">
   <h2 class="section-title"><%= title %></h2>
   <% if languages.any? %>
     <p class="entry">
-      <% languages.each_with_index do |item, index| %>
-        <% if index > 0 %> &middot; <% end %>
-        <span class="semibold"><%= item["language"] %></span>
-        <% if item["proficiency"].present? %> (<%= item["proficiency"] %>)<% end %>
-      <% end %>
+      <%= safe_join(languages.map { |item|
+            parts = [ tag.span(item["language"], class: "bold") ]
+            parts << " (#{item["proficiency"]})" if item["proficiency"].present?
+            safe_join(parts)
+          }, tag.span("•", class: "sep")) %>
     </p>
   <% end %>
-</div>
+</section>

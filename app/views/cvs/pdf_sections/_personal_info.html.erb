@@ -1,28 +1,14 @@
 <%
   item = items.first || {}
-  first_row = [
-    { value: item["email"], link: false },
-    { value: item["phone"], link: false },
-    { value: item["linkedin"], link: true }
-  ].select { |i| i[:value].present? }
-  second_row = [
-    { value: item["github"], link: true },
-    { value: item["otherLink"], link: true }
-  ].select { |i| i[:value].present? }
+  details = [ item["location"], item["email"], item["phone"] ].select(&:present?)
+  links = [ item["linkedin"], item["github"], item["otherLink"] ].select(&:present?)
 %>
-<div class="personal-info">
+<header class="personal-info">
   <h1 class="name"><%= item["fullName"].to_s %></h1>
-  <% [ first_row, second_row ].each do |row| %>
-    <% next if row.empty? %>
-    <div class="info-row">
-      <% row.each_with_index do |info, index| %>
-        <% if index > 0 %><span class="dot">&bull;</span><% end %>
-        <% if info[:link] %>
-          <a href="https://<%= info[:value] %>"><%= info[:value] %></a>
-        <% else %>
-          <span><%= info[:value] %></span>
-        <% end %>
-      <% end %>
-    </div>
+  <% if details.any? %>
+    <p><%= safe_join(details, tag.span("•", class: "sep")) %></p>
   <% end %>
-</div>
+  <% if links.any? %>
+    <p><%= safe_join(links.map { |url| link_to(display_url(url), external_href(url)) }, tag.span("•", class: "sep")) %></p>
+  <% end %>
+</header>

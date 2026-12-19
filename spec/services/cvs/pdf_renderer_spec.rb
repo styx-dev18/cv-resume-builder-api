@@ -35,13 +35,34 @@ RSpec.describe Cvs::PdfRenderer do
     expect(html).not_to include("<script>")
   end
 
-  it "embeds the Open Sans font as base64 so rendering has no network dependency" do
+  it "uses system fonts so rendering has no network dependency" do
     grover = instance_double(Grover, to_pdf: "bytes")
     html = nil
     allow(Grover).to receive(:new) { |content| html = content; grover }
 
     described_class.call(cv: cv)
 
-    expect(html).to include("@font-face", "font-family: 'Open Sans'", "data:font/woff2;base64,")
+    expect(html).to include("font-family: 'Liberation Sans', Arial")
+    expect(html).not_to match(%r{url\(https?://|<link })
+  end
+
+  it "formats dates and shows the location and clean links in the header" do
+    info = create(:cv_section, cv: cv, section_type: "personalInfo", title: "Personal", position: 0)
+    create(:cv_section_item, cv_section: info, position: 0,
+      full_name: "Nguyen Nhat Phi", location: "Ho Chi Minh City", email: "me@example.com",
+      phone: "0123", linkedin: "", github: "https://github.com/me", other_link: "")
+    work = create(:cv_section, cv: cv, section_type: "experience", title: "Work Experience", position: 1)
+    create(:cv_section_item, cv_section: work, position: 0,
+      company: "Acme", job_title: "Engineer", location: "Remote",
+      start_date: "02/2025", end_date: "", current: true, description: "")
+
+    grover = instance_double(Grover, to_pdf: "bytes")
+    html = nil
+    allow(Grover).to receive(:new) { |content| html = content; grover }
+
+    described_class.call(cv: cv)
+
+    expect(html).to include("Ho Chi Minh City", "Feb 2025 - Present")
+    expect(html).to include('href="https://github.com/me">github.com/me</a>')
   end
 end
