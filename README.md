@@ -1,6 +1,6 @@
 # cv-resume-builder-api
 
-Ruby on Rails backend for the CV/Resume Builder: authentication, per-account CV storage, and PDF generation orchestration (delegating actual HTML→PDF rendering to a separate Node/Playwright microservice, `cv-pdf-renderer`, planned).
+Ruby on Rails API backend for the CV/Resume Builder: JWT (with refresh) and Google/GitHub OAuth authentication, per-account CV and section storage, and server-side PDF generation — CVs are rendered from HTML/ERB templates to PDF in-process via [Grover](https://github.com/Studiosity/grover) (headless Chrome).
 
 Full architecture — data model, API surface, auth flow, PDF pipeline, milestones — lives in the project plan; see the root [`../README.md`](../README.md) for the overall workspace layout.
 

@@ -1,0 +1,37 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploys the Rails API from the Dockerfile. The Postgres database was created
+# separately in the Render dashboard; its Internal Database URL goes into
+# DATABASE_URL below (entered in the dashboard, never committed).
+services:
+  - type: web
+    name: cv-resume-builder-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: main
+    plan: free
+    # Must be the same region as the Postgres database, or its internal
+    # hostname will not resolve.
+    region: singapore
+    healthCheckPath: /up
+    envVars:
+      # Thruster (the Dockerfile's CMD) listens on HTTP_PORT and runs Puma
+      # behind it; Render routes traffic to PORT.
+      - key: PORT
+        value: "10000"
+      - key: HTTP_PORT
+        value: "10000"
+      - key: RAILS_LOG_LEVEL
+        value: info
+      - key: FRONTEND_ORIGIN
+        value: https://cv-builder-tool.netlify.app
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Secrets: Render prompts for these when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: RAILS_MASTER_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

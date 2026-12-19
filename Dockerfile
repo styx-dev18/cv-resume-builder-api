@@ -9,23 +9,42 @@
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
 ARG RUBY_VERSION=3.2.9
+# puppeteer 25 (used by Grover for PDF rendering) requires Node >= 22.12
+ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim
+
+# Install the npm packages Grover needs (puppeteer). Chromium itself comes
+# from Debian in the base stage, so skip puppeteer's own browser download.
+FROM $NODE_IMAGE AS node_modules
+WORKDIR /app
+ENV PUPPETEER_SKIP_DOWNLOAD="true"
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+FROM $NODE_IMAGE AS node
+
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 # Rails app lives here
 WORKDIR /rails
 
-# Install base packages
+# Install base packages, plus Chromium and fonts for PDF rendering
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client && \
+    apt-get install --no-install-recommends -y curl libjemalloc2 libvips postgresql-client \
+      chromium fonts-dejavu-core fonts-liberation fonts-noto-color-emoji && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
+
+# Node runtime for Grover (it runs puppeteer through node)
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development" \
-    LD_PRELOAD="/usr/local/lib/libjemalloc.so"
+    LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
+    PUPPETEER_EXECUTABLE_PATH="/usr/bin/chromium" \
+    GROVER_NO_SANDBOX="true"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build
@@ -46,6 +65,9 @@ RUN bundle install && \
 
 # Copy application code
 COPY . .
+
+# npm packages for Grover (node_modules is excluded by .dockerignore)
+COPY --from=node_modules /app/node_modules ./node_modules
 
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495

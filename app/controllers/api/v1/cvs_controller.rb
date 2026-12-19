@@ -38,6 +38,17 @@ module Api
 
       def pdf
         cv = current_user.cvs.includes(cv_sections: :cv_section_items).find(params[:id])
+
+        completeness = Cvs::CompletenessCheck.call(cv: cv)
+        unless completeness.complete?
+          return render_error(
+            status: :unprocessable_content,
+            code: "cv_incomplete",
+            message: "This CV is missing information required for export.",
+            details: { missing: completeness.missing }
+          )
+        end
+
         send_data Cvs::PdfRenderer.call(cv: cv),
           filename: "#{cv.title.presence || 'cv'}.pdf",
           type: "application/pdf",

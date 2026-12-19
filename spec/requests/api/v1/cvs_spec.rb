@@ -280,7 +280,7 @@ RSpec.describe "Api::V1::Cvs", type: :request do
     end
 
     it "streams the rendered PDF as an attachment" do
-      cv = create(:cv, user: user, title: "My CV")
+      cv = create(:cv, :minimally_complete, user: user, title: "My CV")
       allow(Cvs::PdfRenderer).to receive(:call).with(cv: cv).and_return("%PDF-1.7 fake bytes")
 
       get "/api/v1/cvs/#{cv.id}/pdf", headers: headers
@@ -289,6 +289,31 @@ RSpec.describe "Api::V1::Cvs", type: :request do
       expect(response.media_type).to eq("application/pdf")
       expect(response.headers["Content-Disposition"]).to include("attachment", "My CV.pdf")
       expect(response.body).to eq("%PDF-1.7 fake bytes")
+    end
+
+    it "rejects the download with 422 when the CV is not minimally complete" do
+      cv = create(:cv, user: user)
+      allow(Cvs::PdfRenderer).to receive(:call)
+
+      get "/api/v1/cvs/#{cv.id}/pdf", headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      body = JSON.parse(response.body)
+      expect(body["error"]["code"]).to eq("cv_incomplete")
+      expect(body["error"]["details"]["missing"].map { |m| m["section"] })
+        .to eq(%w[personalInfo experience education skills projects])
+      expect(Cvs::PdfRenderer).not_to have_received(:call)
+    end
+
+    it "names the specific missing field of a partially complete CV" do
+      cv = create(:cv, :minimally_complete, user: user)
+      cv.cv_sections.find_by!(section_type: "experience").cv_section_items.first.update!(start_date: "")
+
+      get "/api/v1/cvs/#{cv.id}/pdf", headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      missing = JSON.parse(response.body)["error"]["details"]["missing"]
+      expect(missing).to eq([ { "section" => "experience", "fields" => [ "startDate" ], "reason" => "incomplete_item" } ])
     end
 
     it "returns 404 for another user's CV" do
